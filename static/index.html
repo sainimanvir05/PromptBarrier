@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PromptBarrier</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <h1>PromptBarrier</h1>
+      <span>prompt-injection firewall</span>
+    </div>
+    <button class="theme-toggle" id="themeToggle">Dark mode</button>
+  </div>
+
+  <nav class="tabs">
+    <button data-view="console" class="active">Test console</button>
+    <button data-view="history">History</button>
+    <button data-view="stats">Stats</button>
+  </nav>
+
+  <main>
+    <!-- Test console -->
+    <section class="view active" id="view-console">
+      <div class="card">
+        <div class="section-title">Submit text</div>
+        <textarea id="promptInput" placeholder="Paste a prompt to scan for injection / jailbreak attempts..."></textarea>
+        <div class="examples" id="examples"></div>
+        <button class="analyze-btn" id="analyzeBtn">Analyze</button>
+        <div class="hint" id="healthHint"></div>
+      </div>
+
+      <div class="card" id="resultCard" style="display:none;">
+        <div class="result-head">
+          <span class="badge" id="verdictBadge"></span>
+          <div class="score-tile">
+            <div class="label">Risk score</div>
+            <div class="value" id="scoreValue">0</div>
+          </div>
+        </div>
+
+        <div class="section-title">Categories</div>
+        <div class="chips" id="categoryChips"></div>
+
+        <div class="section-title">Rule matches</div>
+        <div id="ruleMatches"></div>
+
+        <div class="section-title">LLM judge</div>
+        <div class="llm-box" id="llmBox"></div>
+      </div>
+    </section>
+
+    <!-- History -->
+    <section class="view" id="view-history">
+      <div class="card">
+        <div class="section-title">Recent scans</div>
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Text</th><th>Score</th><th>Verdict</th><th>Categories</th></tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+        <div class="empty" id="historyEmpty" style="display:none;">No scans yet — try the test console.</div>
+      </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="view" id="view-stats">
+      <div class="stat-grid" id="statTiles"></div>
+      <div class="card">
+        <div class="section-title">Detections by category</div>
+        <div id="categoryBars"></div>
+        <div class="empty" id="statsEmpty" style="display:none;">No scans yet.</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

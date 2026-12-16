@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 class AnalyzeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=8000)
     use_llm: bool = True
+    api_key: str | None = Field(default=None, max_length=200)
 
 
 class RuleMatch(BaseModel):

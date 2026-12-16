@@ -132,6 +132,19 @@ textarea {
   resize: vertical;
 }
 
+#apiKeyInput {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.hint a { color: var(--series-blue); margin-left: 8px; }
+
 .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .examples button {
   font-size: 12px;

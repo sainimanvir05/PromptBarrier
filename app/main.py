@@ -25,12 +25,18 @@ def _startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "llm_enabled": bool(os.environ.get("ANTHROPIC_API_KEY"))}
+    return {
+        "status": "ok",
+        "llm_mode": "bring_your_own_key",
+        "server_key_configured": bool(os.environ.get("ANTHROPIC_API_KEY")),
+    }
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
 def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
-    result = run_analysis(req.text, use_llm=req.use_llm)
+    # req.api_key is used only for this one call below; it is never passed to
+    # storage.save_scan and never logged, so it never touches disk.
+    result = run_analysis(req.text, use_llm=req.use_llm, api_key=req.api_key)
     scan_id = storage.save_scan(result)
     return AnalyzeResponse(
         id=scan_id,

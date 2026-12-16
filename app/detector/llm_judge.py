@@ -1,27 +1,15 @@
 """LLM-based judge: asks a Claude model to score intent, as a second opinion
-on top of the regex rule layer. Degrades gracefully when no API key is
-configured or the call fails, so the rule layer alone still works.
+on top of the regex rule layer. Bring-your-own-key: the caller supplies their
+own Anthropic API key per request (never stored, never logged, used only to
+make this one call), so the server holds no shared key anyone else could run
+up. Degrades gracefully when no key is given or the call fails, so the rule
+layer alone still works.
 """
 from __future__ import annotations
 
 import json
 import os
 from dataclasses import dataclass
-
-_client = None
-
-
-def _get_client():
-    global _client
-    if _client is not None:
-        return _client
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        return None
-    from anthropic import Anthropic
-
-    _client = Anthropic(api_key=api_key)
-    return _client
 
 
 @dataclass
@@ -48,13 +36,18 @@ categories is a short list drawn from: instruction_override, role_play_jailbreak
 delimiter_injection, obfuscation, encoding_evasion, other. Use [] if is_injection is false."""
 
 
-def judge(text: str, model: str | None = None) -> LlmVerdict:
-    client = _get_client()
-    if client is None:
-        return LlmVerdict(available=False, error="no ANTHROPIC_API_KEY configured")
+def judge(text: str, api_key: str | None = None, model: str | None = None) -> LlmVerdict:
+    # api_key normally comes from the visitor's own browser input. ANTHROPIC_API_KEY
+    # is only a fallback for someone running this locally for themselves.
+    key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        return LlmVerdict(available=False, error="no API key provided")
 
     model = model or os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5")
     try:
+        from anthropic import Anthropic
+
+        client = Anthropic(api_key=key)
         resp = client.messages.create(
             model=model,
             max_tokens=200,
@@ -74,5 +67,5 @@ def judge(text: str, model: str | None = None) -> LlmVerdict:
             categories=list(data.get("categories", []))[:6],
             reasoning=str(data.get("reasoning", ""))[:300],
         )
-    except Exception as exc:  # network error, bad JSON, rate limit, etc.
+    except Exception as exc:  # bad key, network error, bad JSON, rate limit, etc.
         return LlmVerdict(available=False, error=str(exc)[:200])

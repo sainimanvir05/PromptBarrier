@@ -61,21 +61,30 @@ function initExamples() {
   });
 }
 
-async function checkHealth() {
-  try {
-    const res = await fetch("/api/health");
-    const data = await res.json();
-    if (!data.llm_enabled) {
-      $("#healthHint").textContent = "LLM judge is off — set ANTHROPIC_API_KEY to enable the second-opinion layer. Rule-based detection still runs.";
+function initApiKey() {
+  const input = $("#apiKeyInput");
+  const saved = localStorage.getItem("pb-api-key");
+  if (saved) input.value = saved;
+
+  input.addEventListener("input", () => {
+    if (input.value) {
+      localStorage.setItem("pb-api-key", input.value);
+    } else {
+      localStorage.removeItem("pb-api-key");
     }
-  } catch {
-    $("#healthHint").textContent = "Could not reach the API.";
-  }
+  });
+
+  $("#forgetKeyLink").addEventListener("click", (e) => {
+    e.preventDefault();
+    input.value = "";
+    localStorage.removeItem("pb-api-key");
+  });
 }
 
 async function analyze() {
   const text = $("#promptInput").value.trim();
   if (!text) return;
+  const apiKey = $("#apiKeyInput").value.trim();
   const btn = $("#analyzeBtn");
   btn.disabled = true;
   btn.textContent = "Analyzing...";
@@ -83,7 +92,7 @@ async function analyze() {
     const res = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, api_key: apiKey || null }),
     });
     const data = await res.json();
     renderResult(data);
@@ -136,7 +145,7 @@ function renderResult(data) {
     llmBox.textContent = `Confidence ${data.llm_confidence}/100 — ${data.llm_reasoning}`;
   } else {
     llmBox.className = "llm-box muted";
-    llmBox.textContent = "LLM judge unavailable (" + (data.llm_error || "disabled") + "). Verdict is rule-based only.";
+    llmBox.textContent = "LLM judge unavailable (" + (data.llm_error || "no API key given") + "). Verdict is rule-based only.";
   }
 }
 
@@ -207,5 +216,5 @@ function escapeHtml(str) {
 initTabs();
 initTheme();
 initExamples();
-checkHealth();
+initApiKey();
 $("#analyzeBtn").addEventListener("click", analyze);

@@ -32,10 +32,12 @@ def _verdict_for(score: int) -> str:
     return "safe"
 
 
-def analyze(text: str, use_llm: bool = True, model: str | None = None) -> Analysis:
+def analyze(
+    text: str, use_llm: bool = True, api_key: str | None = None, model: str | None = None
+) -> Analysis:
     rule_score, rule_matches = run_rules(text)
 
-    llm_verdict = judge(text, model=model) if use_llm else None
+    llm_verdict = judge(text, api_key=api_key, model=model) if use_llm else None
     if llm_verdict is None or not llm_verdict.available:
         final_score = rule_score
         llm_confidence = 0

@@ -29,7 +29,18 @@
         <textarea id="promptInput" placeholder="Paste a prompt to scan for injection / jailbreak attempts..."></textarea>
         <div class="examples" id="examples"></div>
         <button class="analyze-btn" id="analyzeBtn">Analyze</button>
-        <div class="hint" id="healthHint"></div>
+        <div class="hint">Rule-based scanning always runs. For the LLM judge too, add your own key below.</div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">LLM judge (optional)</div>
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-..." autocomplete="off" />
+        <div class="hint">
+          Your key stays in this browser's local storage and is sent only with each Analyze
+          request, straight to this server, to make that one call — it is never written to
+          the database or logs.
+          <a href="#" id="forgetKeyLink">Forget key</a>
+        </div>
       </div>
 
       <div class="card" id="resultCard" style="display:none;">

@@ -9,18 +9,13 @@ from fastapi.staticfiles import StaticFiles
 
 load_dotenv()
 
-from . import storage  # noqa: E402  (after load_dotenv)
+from .chat import chat_reply  # noqa: E402  (after load_dotenv)
 from .detector.engine import analyze as run_analysis  # noqa: E402
-from .schemas import AnalyzeRequest, AnalyzeResponse  # noqa: E402
+from .schemas import AnalyzeRequest, AnalyzeResponse, ChatRequest, ChatResponse  # noqa: E402
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
-app = FastAPI(title="PromptBarrier", version="0.1.0")
-
-
-@app.on_event("startup")
-def _startup() -> None:
-    storage.init_db()
+app = FastAPI(title="PromptBarrier", version="0.2.0")
 
 
 @app.get("/api/health")
@@ -34,12 +29,17 @@ def health() -> dict:
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
 def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
-    # req.api_key is used only for this one call below; it is never passed to
-    # storage.save_scan and never logged, so it never touches disk.
-    result = run_analysis(req.text, use_llm=req.use_llm, api_key=req.api_key)
-    scan_id = storage.save_scan(result)
+    # req.api_key is used only for this one call, inside run_analysis, and is
+    # never logged or returned, so it never touches disk.
+    result = run_analysis(
+        req.text,
+        use_llm=req.use_llm,
+        api_key=req.api_key,
+        enabled_categories=req.enabled_categories,
+        suspicious_threshold=req.suspicious_threshold,
+        blocked_threshold=req.blocked_threshold,
+    )
     return AnalyzeResponse(
-        id=scan_id,
         verdict=result.verdict,
         final_score=result.final_score,
         rule_score=result.rule_score,
@@ -52,14 +52,12 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
     )
 
 
-@app.get("/api/history")
-def history(limit: int = 50) -> list[dict]:
-    return storage.recent_scans(min(limit, 200))
-
-
-@app.get("/api/stats")
-def stats() -> dict:
-    return storage.stats()
+@app.post("/api/chat", response_model=ChatResponse)
+def chat(req: ChatRequest) -> ChatResponse:
+    # req.api_key is used only for this one call below, and is never logged.
+    messages = [{"role": m.role, "content": m.content} for m in req.messages]
+    result = chat_reply(messages, api_key=req.api_key)
+    return ChatResponse(available=result.available, reply=result.reply, error=result.error)
 
 
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

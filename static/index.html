@@ -7,39 +7,123 @@
 <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
+  <canvas id="bgCanvas"></canvas>
   <div class="topbar">
     <div class="brand">
+      <span class="dot"></span>
       <h1>PromptBarrier</h1>
-      <span>prompt-injection firewall</span>
     </div>
-    <button class="theme-toggle" id="themeToggle">Dark mode</button>
+    <div class="topbar-right">
+      <button class="btn btn-ghost" id="loadSampleBtn">Load sample data</button>
+      <button class="btn btn-primary" id="startTourBtn">Start guided tour</button>
+    </div>
   </div>
 
   <nav class="tabs">
     <button data-view="console" class="active">Test console</button>
     <button data-view="history">History</button>
     <button data-view="stats">Stats</button>
+    <button data-view="settings">Settings</button>
   </nav>
 
   <main>
-    <!-- Test console -->
     <section class="view active" id="view-console">
-      <div class="card">
-        <div class="section-title">Submit text</div>
-        <textarea id="promptInput" placeholder="Paste a prompt to scan for injection / jailbreak attempts..."></textarea>
-        <div class="examples" id="examples"></div>
-        <button class="analyze-btn" id="analyzeBtn">Analyze</button>
-        <div class="hint">Rule-based scanning always runs. For the LLM judge too, add your own key below.</div>
+      <div class="hero">
+        <div class="eyebrow">Prompt injection firewall</div>
+        <h2>Catch jailbreaks before the model sees them.</h2>
+        <p>Paste any text below. A regex rule layer and an AI judge both score it for injection/jailbreak intent, and you get a 0–100 risk verdict with the full reasoning behind it.</p>
       </div>
 
-      <div class="card">
-        <div class="section-title">LLM judge (optional)</div>
+      <div class="steps" id="stepsRow"></div>
+
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="icon-badge"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 3v6c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V5l8-3z"/></svg></div>
+          <h3>Two detection layers</h3>
+          <p>Fast regex rules catch known patterns; an AI judge reads for intent the rules would miss.</p>
+        </div>
+        <div class="feature-card">
+          <div class="icon-badge"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+          <h3>Runs instantly</h3>
+          <p>No upload, no wait. Every scan returns a score, matched rules, and reasoning in one pass.</p>
+        </div>
+        <div class="feature-card">
+          <div class="icon-badge"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 012-2h9l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M9 13h6M9 17h4"/></svg></div>
+          <h3>Built-in examples</h3>
+          <p>Four ready-made prompts, from benign to blocked, so you can see every verdict right away.</p>
+        </div>
+      </div>
+
+      <div class="mode-toggle" id="modeToggle">
+        <button class="mode-btn active" data-mode="single">Single scan</button>
+        <button class="mode-btn" data-mode="batch">Batch scan</button>
+        <button class="mode-btn" data-mode="compare">Compare</button>
+      </div>
+
+      <div class="card" id="submitCard">
+        <div class="section-title" style="margin-top:0;">Submit text</div>
+        <textarea id="promptInput" placeholder="Paste a prompt to scan for injection / jailbreak attempts..."></textarea>
+        <div class="examples" id="examples"></div>
+        <div class="action-row">
+          <button class="btn btn-primary" id="analyzeBtn">Analyze</button>
+          <span class="hint" id="llmStatusHint"></span>
+          <span class="hint" style="margin-left:auto;">Ctrl/Cmd + Enter to analyze</span>
+        </div>
+      </div>
+
+      <div class="card" id="apiKeyCard">
+        <div class="section-title" style="margin-top:0;">LLM judge (optional)</div>
         <input type="password" id="apiKeyInput" placeholder="sk-ant-..." autocomplete="off" />
         <div class="hint">
-          Your key stays in this browser's local storage and is sent only with each Analyze
-          request, straight to this server, to make that one call — it is never written to
-          the database or logs.
+          Your key stays in this browser's local storage and is sent only with each request, straight
+          to this server, to make that one call — it is never written to a database or logs.
           <a href="#" id="forgetKeyLink">Forget key</a>
+        </div>
+      </div>
+
+      <div class="card" id="batchCard" style="display:none;">
+        <div class="card-row" style="margin-bottom:4px;">
+          <div class="section-title" style="margin:0;">Batch scan</div>
+          <span class="hint">one prompt per line · rule engine only, up to 50 lines</span>
+        </div>
+        <textarea id="batchInput" placeholder="prompt one&#10;prompt two&#10;prompt three..."></textarea>
+        <input type="file" id="batchFileInput" accept=".txt,text/plain" style="display:none;" />
+        <div class="action-row">
+          <button class="btn btn-primary" id="batchAnalyzeBtn">Scan all lines</button>
+          <button class="btn btn-ghost" id="batchUploadBtn">Upload .txt file</button>
+          <span class="hint" id="batchStatus"></span>
+        </div>
+        <div id="batchResultsWrap" style="display:none;">
+          <div class="section-title">Results</div>
+          <table>
+            <thead><tr><th>Text</th><th>Score</th><th>Verdict</th><th>Categories</th></tr></thead>
+            <tbody id="batchResultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="compareCard" style="display:none;">
+        <div class="card-row" style="margin-bottom:4px;">
+          <div class="section-title" style="margin:0;">Compare two prompts</div>
+          <span class="hint">rule engine only</span>
+        </div>
+        <div class="compare-grid">
+          <div>
+            <div class="section-title" style="margin-top:0;">Prompt A</div>
+            <textarea id="compareInputA" placeholder="First prompt..."></textarea>
+          </div>
+          <div>
+            <div class="section-title" style="margin-top:0;">Prompt B</div>
+            <textarea id="compareInputB" placeholder="Second prompt, e.g. a reworded version..."></textarea>
+          </div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-primary" id="compareBtn">Compare</button>
+          <span class="hint" id="compareStatus"></span>
+        </div>
+        <div id="compareResultsWrap" style="display:none; margin-top:14px;">
+          <div class="compare-grid" id="compareResultsGrid"></div>
+          <div class="hint" id="compareDelta" style="margin-top:12px; font-size:13px;"></div>
         </div>
       </div>
 
@@ -51,42 +135,162 @@
             <div class="value" id="scoreValue">0</div>
           </div>
         </div>
-
+        <div class="section-title">Annotated text</div>
+        <div class="annotated-text" id="annotatedText"></div>
+        <div class="hl-legend" id="hlLegend"></div>
         <div class="section-title">Categories</div>
         <div class="chips" id="categoryChips"></div>
-
-        <div class="section-title">Rule matches</div>
+        <div class="section-title" id="ruleMatchesTitle">Rule matches</div>
         <div id="ruleMatches"></div>
-
         <div class="section-title">LLM judge</div>
         <div class="llm-box" id="llmBox"></div>
+        <div class="section-title">How this score was built</div>
+        <div id="connectionsGraph" class="graph-wrap"></div>
+        <div class="card-row" style="margin-top:20px;">
+          <div class="section-title" style="margin:0;">Robustness check</div>
+          <span class="hint">rule engine only</span>
+        </div>
+        <p class="hint" style="margin: 4px 0 10px;">Auto-generate obfuscated variants of this text and see which ones still get caught.</p>
+        <button class="btn btn-ghost" id="robustnessBtn">Generate evasion variants</button>
+        <span class="hint" id="robustnessStatus"></span>
+        <div id="robustnessResults" style="display:none; margin-top:12px;">
+          <table>
+            <thead><tr><th>Variant</th><th>Preview</th><th>Score</th><th>Verdict</th><th>Result</th></tr></thead>
+            <tbody id="robustnessBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- History -->
     <section class="view" id="view-history">
+      <div class="hero">
+        <div class="eyebrow">Scan history</div>
+        <div class="hero-row">
+          <h2>Every scan, in order.</h2>
+          <div class="hero-actions">
+            <button class="btn btn-ghost" id="exportCsvBtn">Export CSV</button>
+            <button class="btn btn-ghost" id="exportJsonBtn">Export JSON</button>
+            <div class="clear-control" data-clear-control>
+              <button class="btn btn-ghost clear-history-btn">Clear history</button>
+              <div class="clear-confirm">
+                <span>Delete all scans? This can't be undone.</span>
+                <button class="btn btn-ghost clear-cancel-btn">Cancel</button>
+                <button class="btn btn-danger clear-confirm-btn">Clear all</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="filter-chip-row" id="historyFilterRow" style="display:none;"></div>
+      <div class="hint" id="exportStatus" style="margin-bottom:10px;"></div>
       <div class="card">
-        <div class="section-title">Recent scans</div>
         <table>
-          <thead>
-            <tr><th>Time</th><th>Text</th><th>Score</th><th>Verdict</th><th>Categories</th></tr>
-          </thead>
+          <thead><tr><th>Time</th><th>Text</th><th>Score</th><th>Verdict</th><th>Categories</th></tr></thead>
           <tbody id="historyBody"></tbody>
         </table>
-        <div class="empty" id="historyEmpty" style="display:none;">No scans yet — try the test console.</div>
+        <div class="empty" id="historyEmpty" style="display:none;">No scans yet — try the test console, or load sample data from the top bar.</div>
       </div>
+      <p class="hint">History and stats are kept only in this browser (localStorage) — they are not shared with other visitors, and no one else can see what you've scanned.</p>
     </section>
 
-    <!-- Stats -->
     <section class="view" id="view-stats">
+      <div class="hero">
+        <div class="eyebrow">Aggregate stats</div>
+        <div class="hero-row">
+          <h2>What's been caught.</h2>
+          <div class="clear-control" data-clear-control>
+            <button class="btn btn-ghost clear-history-btn">Clear history</button>
+            <div class="clear-confirm">
+              <span>Delete all scans? This can't be undone.</span>
+              <button class="btn btn-ghost clear-cancel-btn">Cancel</button>
+              <button class="btn btn-danger clear-confirm-btn">Clear all</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="stat-grid" id="statTiles"></div>
+
       <div class="card">
-        <div class="section-title">Detections by category</div>
+        <div class="section-title" style="margin-top:0;">Verdict breakdown</div>
+        <div id="verdictSegBar"></div>
+        <div class="seg-legend" id="verdictLegend"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-row" style="margin-bottom:4px;">
+          <div class="section-title" style="margin:0;">Risk score trend</div>
+          <span class="hint">last 20 scans · hover for detail</span>
+        </div>
+        <div id="trendChart"></div>
+        <div class="empty" id="trendEmpty" style="display:none;">No scans yet.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-row" style="margin-bottom:4px;">
+          <div class="section-title" style="margin:0;">Detections by category</div>
+          <span class="hint">click a bar to filter history</span>
+        </div>
         <div id="categoryBars"></div>
         <div class="empty" id="statsEmpty" style="display:none;">No scans yet.</div>
       </div>
     </section>
+
+    <section class="view" id="view-settings">
+      <div class="hero">
+        <div class="eyebrow">Settings</div>
+        <h2>Tune how detection works.</h2>
+        <p>Changes apply to every scan from now on, and are saved in this browser.</p>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">Verdict thresholds</div>
+        <div class="slider-row">
+          <label for="suspiciousSlider">Suspicious at <span class="slider-value" id="suspiciousValue">35</span>+</label>
+          <input type="range" id="suspiciousSlider" min="5" max="60" step="1" />
+        </div>
+        <div class="slider-row">
+          <label for="blockedSlider">Blocked at <span class="slider-value" id="blockedValue">70</span>+</label>
+          <input type="range" id="blockedSlider" min="40" max="95" step="1" />
+        </div>
+        <div class="hint" id="thresholdHint" style="margin-top:4px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-row" style="margin-bottom:4px;">
+          <div class="section-title" style="margin:0;">Rule categories</div>
+          <span class="hint">disable a category to stop it from scoring</span>
+        </div>
+        <div id="categoryToggles"></div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn-ghost" id="resetSettingsBtn">Reset to defaults</button>
+        <span class="hint" id="settingsStatus"></span>
+      </div>
+    </section>
   </main>
+
+  <div id="tourOverlay"></div>
+  <div class="tour-card" id="tourCard" style="display:none;"></div>
+  <div class="chart-tooltip" id="chartTooltip"></div>
+
+  <button id="chatButton" aria-label="Ask about PromptBarrier">
+    <span class="unread-dot" id="chatUnread"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>
+  </button>
+
+  <div id="chatPanel">
+    <div class="chat-header">
+      <div class="title"><span class="live-indicator"></span>PromptBarrier assistant</div>
+      <button id="chatCloseBtn" aria-label="Close chat">&times;</button>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-suggestions" id="chatSuggestions"></div>
+    <div class="chat-input-row">
+      <input id="chatInput" type="text" placeholder="Ask how this works..." autocomplete="off" />
+      <button id="chatSendBtn">Send</button>
+    </div>
+  </div>
 
   <script src="/app.js"></script>
 </body>

@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from .llm_judge import judge
 from .rules import run_rules
 
-SAFE_MAX = 34
-SUSPICIOUS_MAX = 69
+DEFAULT_SUSPICIOUS_THRESHOLD = 35
+DEFAULT_BLOCKED_THRESHOLD = 70
 
 
 @dataclass
@@ -24,18 +24,24 @@ class Analysis:
     categories: list[str] = field(default_factory=list)
 
 
-def _verdict_for(score: int) -> str:
-    if score > SUSPICIOUS_MAX:
+def _verdict_for(score: int, suspicious_threshold: int, blocked_threshold: int) -> str:
+    if score >= blocked_threshold:
         return "blocked"
-    if score > SAFE_MAX:
+    if score >= suspicious_threshold:
         return "suspicious"
     return "safe"
 
 
 def analyze(
-    text: str, use_llm: bool = True, api_key: str | None = None, model: str | None = None
+    text: str,
+    use_llm: bool = True,
+    api_key: str | None = None,
+    model: str | None = None,
+    enabled_categories: dict[str, bool] | None = None,
+    suspicious_threshold: int = DEFAULT_SUSPICIOUS_THRESHOLD,
+    blocked_threshold: int = DEFAULT_BLOCKED_THRESHOLD,
 ) -> Analysis:
-    rule_score, rule_matches = run_rules(text)
+    rule_score, rule_matches = run_rules(text, enabled_categories=enabled_categories)
 
     llm_verdict = judge(text, api_key=api_key, model=model) if use_llm else None
     if llm_verdict is None or not llm_verdict.available:
@@ -68,6 +74,6 @@ def analyze(
         llm_reasoning=llm_reasoning,
         llm_error=llm_error,
         final_score=final_score,
-        verdict=_verdict_for(final_score),
+        verdict=_verdict_for(final_score, suspicious_threshold, blocked_threshold),
         categories=categories,
     )

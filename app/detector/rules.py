@@ -124,11 +124,17 @@ RULES: list[Rule] = [
 ]
 
 
-def run_rules(text: str) -> tuple[int, list[dict]]:
-    """Return (rule_score 0-100, matches) for the given text."""
+def run_rules(text: str, enabled_categories: dict[str, bool] | None = None) -> tuple[int, list[dict]]:
+    """Return (rule_score 0-100, matches) for the given text.
+
+    enabled_categories, when given, turns off scoring for any category mapped
+    to False; a category absent from the dict stays on.
+    """
     category_best: dict[str, int] = {}
     matches: list[dict] = []
     for rule in RULES:
+        if enabled_categories is not None and enabled_categories.get(rule.category) is False:
+            continue
         m = rule.pattern.search(text)
         if not m:
             continue
@@ -139,6 +145,8 @@ def run_rules(text: str) -> tuple[int, list[dict]]:
                 "weight": rule.weight,
                 "description": rule.description,
                 "matched_text": m.group(0)[:120],
+                "start": m.start(),
+                "end": m.end(),
             }
         )
         category_best[rule.category] = max(category_best.get(rule.category, 0), rule.weight)
